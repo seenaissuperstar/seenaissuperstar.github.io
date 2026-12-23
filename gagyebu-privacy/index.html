@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>실시간 가계부 개인정보처리방침</title>
+<meta name="description" content="실시간 가계부가 어떤 정보를 어디에 두고 무엇에 쓰는지 알려 드립니다.">
+<style>
+  :root {
+    --bg: #ffffff; --fg: #1d1f23; --sub: #5d636e; --line: #e4e6ea;
+    --accent: #1f6feb; --box: #f4f6f9;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #15171b; --fg: #e8eaee; --sub: #9aa1ad; --line: #2b2f36; --accent: #6ea8ff; --box: #1d2026; }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; background: var(--bg); color: var(--fg);
+    font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", "Segoe UI", Roboto, sans-serif;
+    font-size: 16px; line-height: 1.7; word-break: keep-all; overflow-wrap: anywhere;
+  }
+  main { max-width: 680px; margin: 0 auto; padding: 40px 20px 64px; }
+  h1 { font-size: 1.6rem; line-height: 1.35; margin: 0 0 4px; }
+  .date { color: var(--sub); font-size: .9rem; margin: 0 0 24px; }
+  .lead { background: var(--box); border-radius: 12px; padding: 16px 18px; margin: 0 0 32px; }
+  h2 { font-size: 1.12rem; margin: 36px 0 8px; padding-top: 20px; border-top: 1px solid var(--line); }
+  ul { padding-left: 1.2em; margin: 8px 0; }
+  li { margin: 6px 0; }
+  p { margin: 8px 0; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .88em; background: var(--box); padding: 1px 6px; border-radius: 6px; }
+  a { color: var(--accent); }
+  footer { margin-top: 48px; color: var(--sub); font-size: .9rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>실시간 가계부 개인정보처리방침</h1>
+  <p class="date">시행일 2026년 12월 23일</p>
+
+  <p class="lead">실시간 가계부의 기록은 쓰는 사람 본인의 구글 드라이브에 있는 ‘실시간 가계부’ 시트에만 저장됩니다. 만든 사람은 따로 서버를 두지 않으며, 누구의 기록도 받거나 볼 수 없습니다.</p>
+
+  <h2>1. 구글 계정에서 받는 권한</h2>
+  <ul>
+    <li>요청하는 권한은 <b>이 앱이 만든 파일만 보고 고치기</b>(<code>drive.file</code>) 하나입니다. 드라이브에 있는 다른 파일은 열거나 볼 수 없습니다.</li>
+    <li>이 권한으로 ‘실시간 가계부’ 시트를 만들고 기록을 읽고 씁니다.</li>
+    <li>연결한 계정의 이름과 메일 주소는 어느 계정과 이어졌는지 화면에 보여 주는 데만 씁니다.</li>
+  </ul>
+
+  <h2>2. 휴대폰 알림 읽기 (안드로이드 앱)</h2>
+  <ul>
+    <li>사용자가 휴대폰 설정에서 ‘알림 접근’을 직접 켠 경우에만 알림을 읽습니다.</li>
+    <li>사용자가 고른 앱(은행·카드·페이 등)의 알림 가운데 금액이 적힌 것만 받습니다. 인증번호나 개인 대화로 보이는 알림은 시트에 올리지 않고 버립니다.</li>
+    <li>받은 알림은 휴대폰 안에 잠깐 담아 두었다가 본인 시트의 ‘받은알림’ 탭에 올리고, 올린 뒤에는 휴대폰에서 지웁니다. 인터넷이 끊겨 올리지 못하면 최근 500건까지만 휴대폰에 남겨 둡니다.</li>
+  </ul>
+
+  <h2>3. 사진으로 넣기</h2>
+  <p>사용자가 고른 결제 화면 사진은 본인 구글 드라이브에 잠깐 올려 구글의 글자 읽기(OCR)로 내용을 읽고, 읽은 뒤 지웁니다.</p>
+  <p>자산 화면의 ‘캡처로 자산 넣기’로 고른 증권·코인 화면 사진은 기기 안에서 글자를 읽으며, 어디에도 보내지 않습니다. 기기 안에서 읽지 못한 사진만 위와 같은 방법으로 읽습니다.</p>
+
+  <h2>4. 밖으로 나가는 정보</h2>
+  <ul>
+    <li><b>시세 조회</b>: 자산 화면에 주식·코인·환율 시세를 보여 줄 때, 조회할 종목 코드나 코인·통화 이름만 네이버 증권, 업비트, 빗썸, open.er-api.com(환율)에 보냅니다. 거래 기록이나 계정 정보는 보내지 않습니다.</li>
+    <li><b>AI 분류(선택)</b>: 사용자가 자기 Anthropic API 키를 직접 넣어 켠 경우에만, 분류할 거래 문구를 그 키로 Anthropic에 보냅니다. 처음에는 꺼져 있습니다.</li>
+    <li><b>화면 글꼴</b>: 화면을 열 때 글꼴을 Google Fonts와 jsDelivr에서 불러옵니다. 이때 이 서비스들은 보통의 웹 요청 정보(IP 주소 등)를 받습니다.</li>
+    <li>광고나 이용 통계 도구는 쓰지 않으며, 어떤 정보도 팔거나 다른 곳에 넘기지 않습니다.</li>
+    <li>기록이 저장되는 구글 드라이브에는 <a href="https://policies.google.com/privacy?hl=ko">구글 개인정보처리방침</a>이 적용됩니다.</li>
+  </ul>
+
+  <h2>5. 구글 사용자 데이터 정책</h2>
+  <p>실시간 가계부가 Google API에서 받은 정보를 쓰고 다른 앱으로 옮기는 방식은 제한된 사용(Limited Use) 요구 사항을 포함한 <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API 서비스 사용자 데이터 정책</a>을 따릅니다.</p>
+
+  <h2>6. 연결 끊기와 지우기</h2>
+  <ul>
+    <li>구글 계정의 <a href="https://myaccount.google.com/connections">서드 파티 앱 및 서비스</a>에서 ‘실시간 가계부’ 연결을 끊으면 앱은 더 이상 드라이브에 접근하지 못합니다.</li>
+    <li>기록을 모두 지우려면 구글 드라이브에서 ‘실시간 가계부’ 시트를 지우면 됩니다.</li>
+    <li>안드로이드 앱을 지우면 휴대폰에 남아 있던 알림과 설정도 함께 지워집니다.</li>
+  </ul>
+
+  <h2>7. 방침이 바뀌는 경우</h2>
+  <p>이 방침이 바뀌면 이 페이지에 새 시행일과 함께 올립니다.</p>
+
+  <h2>8. 문의</h2>
+  <p>구글 로그인 화면에 표시되는 개발자 연락처로 문의해 주세요.</p>
+
+  <footer><a href="https://seenaissuperstar.github.io/gagyebu-guide/">실시간 가계부 설명서</a></footer>
+</main>
+</body>
+</html>

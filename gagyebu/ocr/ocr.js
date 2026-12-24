@@ -1,5 +1,5 @@
-// 실시간 가계부 — 캡처를 기기 안에서 읽는 일꾼 (551ea9b925ea). build.mjs 가 만든 파일이라 고치지 마세요. 안에 든 것의 출처와 허가: ocr/NOTICE.txt
-var MTOcrVer = "551ea9b925ea";
+// 실시간 가계부 — 캡처를 기기 안에서 읽는 일꾼 (a0c62ba5e539). build.mjs 가 만든 파일이라 고치지 마세요. 안에 든 것의 출처와 허가: ocr/NOTICE.txt
+var MTOcrVer = "a0c62ba5e539";
 /*!
  * ONNX Runtime Web v1.31.1
  * Copyright (c) Microsoft Corporation. All rights reserved.
@@ -110,7 +110,7 @@ var MTRead = (function () {
   /** 글자가 작은 사진(PC 화면·메신저가 줄인 사진)은 줄이 서로 붙어 한 덩어리로 찾아져요. 처음 찾은 상자의 높이를 보고, 작으면 키워서 다시 찾아요 */
   async function detectAuto(net, rgba, W, H) {
     const a = await detect(net, rgba, W, H), s1 = Math.min(1, SIDE / Math.max(W, H)), hs = a.map(b => (b.y1 - b.y0) * s1).sort((p, q) => p - q), m = hs[hs.length >> 1] || 99;
-    const s2 = Math.min(2.2, s1 * 42 / m, Math.sqrt(5.5e6 / (W * H)));
+    const s2 = Math.min(2.2, s1 * 42 / m, Math.sqrt(3e6 / (W * H)));
     return a.length < 5 || m >= 32 || s2 < 1.2 * s1 ? a : detect(net, rgba, W, H, s2);
   }
   /**

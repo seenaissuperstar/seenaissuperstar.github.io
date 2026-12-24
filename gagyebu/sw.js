@@ -1,8 +1,9 @@
 // 실시간 가계부 — 설치형 앱의 서비스 워커
 // 화면(껍데기)을 기기에 담아 두어 인터넷이 없어도 켜지게 해요. 가계부 데이터와 구글 서버 요청은 건드리지 않아요
 // (같은 주소의 GET 만 다룸). 화면이 바뀌면 아래 이름이 바뀌어서 새것으로 통째로 갈아 끼워요.
-const CACHE = 'mt-app-da657e1cdd71';
-const SHELL = ['./', 'engine.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png'];
+const CACHE = 'mt-app-5bddc6d298ea';
+const FONT = 'mt-font-1';   // 글꼴 조각. 화면이 바뀌어도 그대로라 따로 담아 둬요
+const SHELL = ['./', 'engine.js', 'fonts/pretendard.css', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png'];
 
 self.addEventListener('install', (e) => {
   // 브라우저에 남은 옛 사본이 아니라 서버의 새 파일을 받아 담아요
@@ -15,7 +16,7 @@ self.addEventListener('activate', (e) => {
 });
 self.addEventListener('fetch', (e) => {
   const req = e.request, url = new URL(req.url);
-  if (req.method !== 'GET' || url.origin !== self.location.origin) return; // 구글 서버·글꼴 요청은 그대로 보냄
+  if (req.method !== 'GET' || url.origin !== self.location.origin) return; // 구글 서버 요청은 그대로 보냄
   if (req.mode === 'navigate') {
     // 앱 첫 화면(이 폴더의 주소 그 자체)만 담아 둔 화면으로 열어요. 폴더 안의 다른 쪽은 건드리지 않고 그대로 인터넷에서
     const home = new URL('./', self.location).pathname;
@@ -29,6 +30,14 @@ self.addEventListener('fetch', (e) => {
       if (r.ok) { const copy = r.clone(); caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => {}); }
       return r;
     }).catch(() => caches.match(req).then((r) => r || Response.error())));
+    return;
+  }
+  // 글꼴 조각: 한 번 받은 것은 담아 두고 써요(내용이 바뀌지 않는 파일이에요)
+  if (/\/fonts\/[^/]+\.woff2$/.test(url.pathname)) {
+    e.respondWith(caches.match(req).then((r) => r || fetch(req).then((n) => {
+      if (n.ok) { const copy = n.clone(); caches.open(FONT).then((c) => c.put(req, copy)).catch(() => {}); }
+      return n;
+    })));
     return;
   }
   // 아이콘·설치 정보: 담아 둔 것이 있으면 바로, 없으면 인터넷에서

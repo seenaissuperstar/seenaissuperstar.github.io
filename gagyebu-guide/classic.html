@@ -9,7 +9,7 @@
 <meta name="theme-color" content="#f2f5f9" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#070b11" media="(prefers-color-scheme: dark)">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="https://seenaissuperstar.github.io/gagyebu/fonts/pretendard.css">
 <style>
 /* 실시간 가계부 설명서 — 앱과 같은 색(하늘빛 바탕·흰 카드·검은 알약 단추)에, 읽기 좋은 한 줄 폭의 문서.
    짜임: 위에 붙는 차례 띠 + 번호 단계(왼쪽 글, 오른쪽 그림. 휴대폰에서는 위아래로) */
@@ -245,7 +245,6 @@ footer{margin-top:64px;padding-block:26px 40px;border-top:1px solid var(--line);
     <p class="lead">결제하거나 돈이 들어오면 휴대폰에 뜨는 알림을 읽어서 가계부에 바로 적어 줘요. 분류도 알아서 하고, 통장·카드·투자를 합친 지금 내 자산까지 한 화면에서 볼 수 있어요.</p>
     <ul class="facts">
       <li>무료</li>
-      <li>기록은 내 구글 시트에만</li>
       <li>처음 한 번, 20분쯤</li>
     </ul>
     <div class="row">
@@ -261,7 +260,7 @@ footer{margin-top:64px;padding-block:26px 40px;border-top:1px solid var(--line);
 
 <section aria-labelledby="h-how">
   <h2 id="h-how">어떻게 돌아가나요</h2>
-  <p class="sec-lead">가계부는 사람마다 자기 구글 시트에 하나씩 만들어요. 앱은 그 시트를 보기 좋게 보여 주는 화면이고, 기록은 내 구글 계정 밖으로 나가지 않아요.</p>
+  <p class="sec-lead">가계부는 사람마다 자기 구글 시트에 하나씩 만들어요. 앱은 그 시트를 보기 좋게 보여 주는 화면이에요.</p>
   <ol class="flow">
     <li><b>은행·카드 알림</b>결제하면 휴대폰에 알림이나 문자가 와요.</li>
     <li><b>내 휴대폰</b>무료 앱 MacroDroid가 그 알림 글자를 내 가계부로 보내요.</li>
@@ -284,7 +283,7 @@ footer{margin-top:64px;padding-block:26px 40px;border-top:1px solid var(--line);
     <a href="#app"><span class="n">STEP 2 · 휴대폰 · 3분</span><b>휴대폰에 앱 설치하기</b><span>PC 화면의 QR을 휴대폰으로 찍으면 앱이 내 가계부에 이어져요. 그대로 설치해요.</span></a>
     <a href="#noti"><span class="n">STEP 3 · 휴대폰 · 10분</span><b>알림이 저절로 들어오게 하기</b><span>무료 앱 MacroDroid에 내 주소를 넣어 은행·카드 알림을 내 가계부에 이어 줘요.</span></a>
   </div>
-  <p class="note" style="margin-top:14px">이어 주는 것은 이 세 가지가 전부예요. 은행·카드사에 로그인하거나 계좌를 연동하는 일은 없어요. 휴대폰에 뜬 알림 글자만 읽어요.</p>
+  <p class="note" style="margin-top:14px">이어 주는 것은 이 세 가지가 전부예요. 은행·카드사 로그인이나 계좌 연동 없이, 휴대폰에 뜬 알림 글자를 읽어요.</p>
 </section>
 
 <!-- ============ 1부 ============ -->
@@ -372,7 +371,7 @@ footer{margin-top:64px;padding-block:26px 40px;border-top:1px solid var(--line);
           <li>권한 목록이 나오면 <b>모두 선택</b>에 표시하고 <b>계속</b>(또는 <b>허용</b>)을 눌러요.</li>
           <li><b>구글 시트 탭으로 돌아가요.</b> <b>준비됐어요!</b> 창이 떠 있으면 <b>확인</b>을 눌러 닫아요.</li>
         </ol>
-        <div class="tip"><b>왜 경고가 뜨나요?</b>내가 직접 붙여넣은 코드라서, 구글이 심사한 앱이 아니라는 뜻이에요. 이 코드는 내 구글 계정 안에서만 돌고 내 시트만 다뤄요.</div>
+        <div class="tip"><b>왜 경고가 뜨나요?</b>내가 직접 붙여넣은 코드라서, 구글이 심사한 앱이 아니라는 뜻이에요.</div>
         <p class="note">권한 창에 나오는 것과 실제로 쓰는 곳이에요. <b>스프레드시트</b>: 이 가계부 시트만 읽고 써요. <b>구글 드라이브</b>: 캡처 사진의 글자를 읽을 때 잠깐 올렸다가 바로 지워요. <b>외부 서비스 연결</b>: 주식·코인·금 시세를 받아요. <b>내가 없을 때 실행</b>: 30분마다 시세를 받아요. 구글은 ‘모든 스프레드시트’처럼 넓게 물어보지만 이 코드가 쓰는 곳은 이게 전부예요.</p>
         <p style="margin-top:12px">시트 아래쪽에 <b>거래내역, 계좌·자산, 설정</b> 같은 탭이 여러 개 생겼으면 성공이에요.</p>
         <p class="note">편집기가 계속 ‘실행 중’이면 시트 탭의 <b>준비됐어요!</b> 창을 아직 닫지 않아서예요. 창을 닫으면 끝나요.</p>
@@ -454,7 +453,7 @@ footer{margin-top:64px;padding-block:26px 40px;border-top:1px solid var(--line);
         <ol class="do">
           <li>PC 가계부 화면 위쪽에서 <b>연결</b> 탭을 눌러요.</li>
           <li><b>앱으로 쓰기</b> 칸의 QR을 휴대폰 <b>카메라</b>로 비추고, 뜨는 주소를 눌러요.</li>
-          <li>휴대폰에 내 가계부가 열리면 연결이 끝난 거예요.</li>
+          <li>‘이 링크의 가계부로 연결할까요?’가 나오면 <b>연결하기</b>를 눌러요. 휴대폰에 내 가계부가 열리면 끝난 거예요.</li>
         </ol>
         <div class="warn"><b>이 QR에는 보기키가 들어 있어요.</b>화면을 찍어 남에게 보내지 마세요. 남에게 줄 때는 이 설명서 주소를 보내면 돼요.</div>
         <p class="note" id="qr-sample">이 설명서의 그림 속 QR은 예시예요. <b>내 PC의 가계부 화면</b>에 나온 QR을 찍어야 내 가계부에 이어져요.</p>
@@ -487,7 +486,7 @@ footer{margin-top:64px;padding-block:26px 40px;border-top:1px solid var(--line);
           <li><b>설치 단추가 안 보이면</b> Chrome 오른쪽 위 메뉴(⋮) → <b>앱 설치</b> 또는 <b>홈 화면에 추가</b>를 눌러요.</li>
           <li><b>삼성 인터넷</b>이면 주소창 옆 내려받기 모양(⤓)이나 메뉴(≡) → <b>현재 페이지 추가</b> → <b>홈 화면</b>이에요.</li>
           <li><b>카카오톡 안에서 열렸다면</b> 화면 위에 뜨는 <b>Chrome으로 열기</b>를 눌러요. 카카오톡 안에서는 설치가 안 돼요.</li>
-          <li><b>아이폰</b>은 Safari 아래쪽 공유 단추 → <b>홈 화면에 추가</b>예요.</li>
+          <li><b>아이폰</b>은 Safari 의 공유 단추 → <b>홈 화면에 추가</b>예요. 공유 단추가 안 보이면 주소창 옆 <b>⋯</b> 을 누르면 그 안에 있어요.</li>
         </ol>
       </div>
       <figure>
@@ -626,7 +625,7 @@ footer{margin-top:64px;padding-block:26px 40px;border-top:1px solid var(--line);
     </div>
     <figure>
       <div class="duo">
-        <div class="pic"><picture><source srcset="img/fixed-dark.webp" media="(prefers-color-scheme: dark)"><img class="shot plain" src="img/fixed-light.webp" width="696" height="1427" alt="통장 합계 아래 고정지출·구독을 편 모습" loading="lazy" decoding="async"></picture><p class="cap">통장 합계 아래 고정지출·구독을 편 모습</p></div>
+        <div class="pic"><picture><source srcset="img/fixed-dark.webp" media="(prefers-color-scheme: dark)"><img class="shot plain" src="img/fixed-light.webp" width="696" height="1466" alt="통장 합계 아래 고정지출·구독을 편 모습" loading="lazy" decoding="async"></picture><p class="cap">통장 합계 아래 고정지출·구독을 편 모습</p></div>
         <div class="pic"><picture><source srcset="img/chart-dark.webp" media="(prefers-color-scheme: dark)"><img class="shot plain" src="img/chart-light.webp" width="772" height="1426" alt="누적 지출과 분류별 지출" loading="lazy" decoding="async"></picture><p class="cap">누적 지출과 분류별 지출</p></div>
       </div>
     </figure>
@@ -688,7 +687,7 @@ footer{margin-top:64px;padding-block:26px 40px;border-top:1px solid var(--line);
         <li><span class="m">2</span><span>읽은 날짜와 건수를 확인해요. 이미 있는 거래와 취소된 결제는 빼 줘요.</span></li>
         <li><span class="m">3</span><span><b>넣기</b>를 누르면 끝이에요.</span></li>
       </ul>
-      <p class="note">사진의 글자는 내 구글 드라이브가 읽고, 읽은 뒤 바로 지워요. 캡처 읽기는 롯데카드 앱의 이용금액 목록과 청구서 상세내역 화면에 맞춰 만들었어요. 다른 카드가 잘 안 읽히면 카드사 홈페이지의 이용내역 표를 복사해 <b>글로 붙여넣기</b>에 넣으면 돼요.</p>
+      <p class="note">캡처 읽기는 롯데카드 앱의 이용금액 목록과 청구서 상세내역 화면에 맞춰 만들었어요. 다른 카드가 잘 안 읽히면 카드사 홈페이지의 이용내역 표를 복사해 <b>글로 붙여넣기</b>에 넣으면 돼요.</p>
     </div>
     <figure><div class="pic"><picture><source srcset="img/import-dark.webp" media="(prefers-color-scheme: dark)"><img class="shot phone" src="img/import-light.webp" width="780" height="1600" alt="연결 탭의 캡처로 이용내역 넣기" loading="lazy" decoding="async"></picture><p class="cap">연결 탭의 캡처로 이용내역 넣기</p></div></figure>
   </div>
@@ -720,7 +719,7 @@ footer{margin-top:64px;padding-block:26px 40px;border-top:1px solid var(--line);
   <p class="note">네 가지 모두 남에게 보내면 안 돼요. 남에게 줄 때는 이 설명서 주소만 보내세요.</p>
   <h3 style="margin-top:34px">자주 묻는 것</h3>
   <div class="faq">
-    <details><summary>돈이 드나요?</summary><div><p>아니요. 구글 계정과 무료 앱만 써요. 사전에 없는 가게를 AI가 분류하게 하는 기능을 따로 켤 때만 그 요금이 조금 들어요(안 켜도 돼요).</p></div></details>
+    <details><summary>돈이 드나요?</summary><div><p>아니요. 구글 계정과 무료 앱만 써요.</p></div></details>
     <details><summary>내 기록은 누가 볼 수 있나요?</summary><div><p>기록은 <b>내 구글 드라이브의 시트 하나</b>에만 있어요. 이 앱과 설명서를 올려 둔 곳에는 화면과 코드만 있고, 만든 사람도 내 기록을 볼 수 없어요. 내 주소와 보기키를 아는 사람만 볼 수 있으니 그 둘은 남에게 주지 마세요.</p></div></details>
     <details><summary>가족에게도 주고 싶어요</summary><div><p>이 설명서 주소를 보내 주세요. 가계부는 <b>사람마다 따로</b> 만들어요. 내 시트를 복사해 주거나 내 주소·보기키를 알려 주면 내 기록이 그대로 보여요.</p></div></details>
     <details><summary>알림이 하나도 안 들어와요</summary><div><p>차례로 보세요. ① 은행·카드 앱의 알림이 휴대폰에 뜨는지 ② MacroDroid 매크로가 켜져 있는지, 그 앱을 골랐는지 ③ <b>알림 접근</b> 권한 ④ 배터리 <b>제한 없음</b> ⑤ 주소가 <code>…/exec?token=…</code> 모양인지 ⑥ 방식이 POST, 본문 종류가 text/plain 인지.</p></div></details>
@@ -741,7 +740,6 @@ footer{margin-top:64px;padding-block:26px 40px;border-top:1px solid var(--line);
 
 </main>
 <footer class="wrap">
-  <p>기록은 각자의 구글 시트에만 저장돼요. 이 설명서와 앱에는 누구의 기록도 들어 있지 않아요.</p>
   <div class="row" style="margin-top:14px"><a class="btn small primary" href="https://seenaissuperstar.github.io/gagyebu/">앱 열기</a><button type="button" class="btn small" data-share>이 설명서 주소 복사</button><a class="btn small" href="https://seenaissuperstar.github.io/gagyebu-privacy/" data-privacy>개인정보처리방침</a></div>
 </footer>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>

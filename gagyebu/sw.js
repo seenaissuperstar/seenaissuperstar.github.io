@@ -1,7 +1,7 @@
 // 실시간 가계부 — 설치형 앱의 서비스 워커
 // 화면(껍데기)을 기기에 담아 두어 인터넷이 없어도 켜지게 해요. 가계부 데이터와 구글 서버 요청은 건드리지 않아요
 // (같은 주소의 GET 만 다룸). 화면이 바뀌면 아래 이름이 바뀌어서 새것으로 통째로 갈아 끼워요.
-const CACHE = 'mt-app-5bddc6d298ea';
+const CACHE = 'mt-app-9521688d267b';
 const FONT = 'mt-font-1';   // 글꼴 조각. 화면이 바뀌어도 그대로라 따로 담아 둬요
 const SHELL = ['./', 'engine.js', 'fonts/pretendard.css', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png'];
 

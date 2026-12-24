@@ -1,4 +1,4 @@
-// 실시간 가계부 — 앱 안에서 도는 엔진 (버전 09c158f). build.mjs 가 만든 파일이라 고치지 마세요.
+// 실시간 가계부 — 앱 안에서 도는 엔진 (버전 6ebd20a). build.mjs 가 만든 파일이라 고치지 마세요.
 /*
  * 실시간 가계부 — 구글 시트에 직접 읽고 쓰는 방식(Apps Script 없이)의 바탕
  *
@@ -865,7 +865,7 @@ var MT = (typeof MT !== 'undefined' && MT) || {};
   var RE_PERK_PAIRED = new RegExp('\\d\\s*(?:원|P|점|포인트|머니)\\s*' + PERK + '\\s*$');
 
   // '취소'가 진짜 취소를 뜻할 때만: '승인취소', '취소 12,500원', '(취소)', '취소되었습니다' (가게 이름 '취소없는여행사'는 아님)
-  var RE_CANCEL = /취소(?![가-힣])(?!\s*(?:할\s*수|및|시|방법|규정|가능))|취소\s*(?:승인|완료|되었|됐|처리|금액|접수|안내)|환불(?!\s*(?:불가|규정|안내))/;
+  var RE_CANCEL = /취소(?![가-힣])(?!\s*(?:할\s*수|및|시|방법|규정|가능|문의))|취소\s*(?:승인|완료|되었|됐|처리|금액|접수|안내)|환불(?!\s*(?:불가|규정|안내|문의))/;
 
   var TYPE_WORDS = ('체크카드승인취소 체크카드결제취소 카드승인취소 카드결제취소 체크승인취소 체크취소 체크카드승인 체크카드취소 체크카드결제 타행이체 자동이체 카드결제 카드취소 카드승인 ' +
     '결제완료안내 결제취소안내 승인취소안내 입금안내 출금안내 결제안내 체크승인 신용승인 해외승인 매출취소 부분취소 승인취소 결제취소 할인취소 출금취소 입금취소 ' +
@@ -1968,6 +1968,7 @@ var MT = (typeof MT !== 'undefined' && MT) || {};
   }
   // 잔액이 적히지 않은 알림만 온 통장: 처음 잔액을 몰라서, 그 뒤의 들고 난 돈만으로는 얼마인지 말할 수 없어요.
   // 은행이 잔액을 알려 주거나 사람이 적을 때까지 합계에 넣지 않고 '잔액을 적어 주세요'라고 알려요
+  var RE_FX_GUESS = /\s*\([^()]*원으로 계산\)\s*$/; // 해외결제 메모 끝의 '(1USD=1400원으로 계산)'
   var AUTO_MEMO = '알림으로 자동 추가';
   function unknownBal(a) { return !!a && a.memo === AUTO_MEMO && !a.balanceAt && !a.setAt && (a.kind === '입출금' || a.kind === '페이'); }
   // ---- 삼성 월렛: 돈을 들고 있지 않고 카드로 내는 지갑이라, 정해 둔 카드에 붙여요 ----
@@ -2125,6 +2126,7 @@ var MT = (typeof MT !== 'undefined' && MT) || {};
     if (acc.kind === '체크카드' || LIABILITY[acc.kind]) return { acc: acc, v: 0 };          // 스스로 잔액을 들고 있지 않거나(체크카드) 이자가 섞여 직접 관리하는 것(대출)
     if (tx.balance != null && tx.balance !== '') return { acc: acc, v: 0 };                  // 은행이 알려 준 잔액이 적힌 거래: 잔액은 그 값 그대로예요
     if (tx.source === '붙여넣기') return { acc: acc, v: 0 };                                 // 이용내역으로 넣은 통장 거래는 넣을 때 잔액을 바꾸지 않았어요
+    if (tx.status === VOID && String(tx.memo || '').indexOf(VOID_MEMO) >= 0) return { acc: acc, v: 0 }; // 앱에서 취소로 나온 결제: 돈이 돌아왔어요
     if (acc.kind === '페이' && tx.dir === 'out' && byCard(tx.raw)) return { acc: acc, v: 0 };
     if (beforeSet(acc, tx) || knownAfter(state, acc, tx)) return { acc: acc, v: 0 };
     return { acc: acc, v: tx.dir === 'in' ? round(tx.amount) : -round(tx.amount) };
@@ -2246,7 +2248,7 @@ var MT = (typeof MT !== 'undefined' && MT) || {};
     var out = [];
     sideOf(tx).forEach(function (x) {
       var acc = accById(state, x.id);
-      if (!acc || !x.v || fixedLater(acc, tx)) return; // 그 뒤에 직접 맞춘 계좌는 그대로
+      if (!acc || !x.v || fixedLater(acc, tx) || (acc.kind === '입출금' && knownAfter(state, acc, tx))) return; // 그 뒤에 직접 맞췄거나 은행이 잔액을 알려 준 계좌는 그대로
       addTo(acc, sign * x.v); out.push(acc);
     });
     return out;
@@ -2406,16 +2408,18 @@ var MT = (typeof MT !== 'undefined' && MT) || {};
     }
     if (!importMode && p.relay) {
       // 토스처럼 여러 회사 거래를 모아 알려 주는 앱이 늦게 다시 알린 것: 그 은행·카드가 직접 보낸 알림(시각이나 잔액·누적이 적혀 있어요)으로 이미 적은 거래예요
-      for (var q = txs.length - 1, m = 0; q >= 0 && m < 300; q--, m++) {
-        var o = txs[q], late = tm - minutesOf(o.date);
-        if (o.dir !== tx.dir || o.amount !== tx.amount || o.kind !== tx.kind || groupOf(o.institution) !== g || late < -3 || late > 180) continue;
+      for (var q = txs.length - 1; q >= 0; q--) {
+        var o = txs[q];
+        if (o.dir !== tx.dir || o.amount !== tx.amount || o.kind !== tx.kind || groupOf(o.institution) !== g) continue;
+        var late = tm - minutesOf(o.date);
+        if (late < -3 || late > 180) continue;
         if (!((o.balance != null && o.balance !== '') || /\d{1,2}:\d{2}|누적/.test(o.raw || ''))) continue;
         if (o.balance != null && o.balance !== '' && tx.balance != null && Number(o.balance) !== Number(tx.balance)) continue;
         if (late <= 10 || !o.merchant || !tx.merchant || looseSimilar(o.merchant, tx.merchant)) return o;
       }
     }
-    // 지난 내역을 넣을 때는 끝까지 봐요(그 뒤로 거래가 많이 쌓였어도 같은 내역이 한 번 더 들어가지 않게)
-    for (var i = txs.length - 1, n = 0; i >= 0 && (importMode || n < 300); i--, n++) {
+    // 끝까지 봐요(그 뒤로 거래가 많이 쌓였거나, 지난 내역 수백 줄을 맨 아래에 넣은 뒤에도 같은 거래가 한 번 더 들어가지 않게)
+    for (var i = txs.length - 1; i >= 0; i--) {
       var t = txs[i], cards = t.kind === 'card' && tx.kind === 'card';
       if (t.dir !== tx.dir || (t.amount !== tx.amount && !(importMode && origOf(t) === tx.amount))) continue;
       if (skip && skip[t.id]) continue;
@@ -2474,7 +2478,7 @@ var MT = (typeof MT !== 'undefined' && MT) || {};
   }
   /** 같은 환불을 두 곳에서 며칠 차이로 알려 온 것: 체크카드 취소 → 통장 입금, 페이 환불 → 카드 취소 */
   function refundTwin(state, tx, isCancel) {
-    for (var i = state.txs.length - 1, n = 0; i >= 0 && n < 300; i--, n++) {
+    for (var i = state.txs.length - 1; i >= 0; i--) {
       var t = state.txs[i];
       if (t.dir !== 'in' || t.amount !== tx.amount || t.type !== '지출' || t.kind === tx.kind || t.kind === 'manual') continue;
       if (Math.abs(minutesOf(t.date) - minutesOf(tx.date)) > 10 * 1440) continue;
@@ -2528,7 +2532,7 @@ var MT = (typeof MT !== 'undefined' && MT) || {};
     var tm = minutesOf(tx.date);
     function dayOnly(x) { return x.source === '붙여넣기' && !timeKnown(x); }
     function names(m, inst) { var b = MT.squash(String(inst || '').replace(/은행$/, '')); return !!b && MT.squash(m).indexOf(b) >= 0; }
-    for (var i = txs.length - 1, n = 0; i >= 0 && (importMode || n < 120); i--, n++) {
+    for (var i = txs.length - 1; i >= 0; i--) {
       var t = txs[i], sent = t.dir === 'out' ? t : tx;
       if (t.kind === 'card' || t.dir === tx.dir || t.amount !== tx.amount || t.pair) continue;
       if (t.accountId && tx.accountId && t.accountId === tx.accountId) continue;
@@ -2561,6 +2565,14 @@ var MT = (typeof MT !== 'undefined' && MT) || {};
     function touchA(a) { if (cAcc.indexOf(a) < 0) cAcc.push(a); }
     function touchT(t) { if (cTx.indexOf(t) < 0) cTx.push(t); }
     var made = null;
+    /** 체크카드 쪽에 적어 둔 거래(t)의 돈이 실제로 드나든 통장 알림: 잔액이 안 적혀 있으면 통장에서 빼거나 더하고, 지우거나 고칠 때 되돌리게 거래에 적어 둬요 */
+    function viaBank(t) {
+      if (opts.noBalance) return;
+      if (p.balance != null || !acc || acc.kind !== '입출금' || t.accountId === acc.id) { applyBalance(state, acc, p, t, false, touchA); return; }
+      if (beforeSet(acc, t) || knownAfter(state, acc, t)) return;
+      var v = tx.dir === 'in' ? tx.amount : -tx.amount;
+      addTo(acc, v); if (!unknownBal(acc)) acc.balanceAt = maxDate(acc.balanceAt, knownAt(p, tx)); addSide(t, acc.id, v); touchT(t); touchA(acc);
+    }
     /** 이미 있는 거래였을 때: 이 알림 때문에 방금 만든 계좌를 아무도 안 쓰면 도로 없애요 */
     function same(t, extra) {
       if (made && !made.balanceAt && !state.txs.some(function (x) { return x.accountId === made.id; })) {
@@ -2620,7 +2632,7 @@ var MT = (typeof MT !== 'undefined' && MT) || {};
           if (twinIn.acc && twinIn.v) { addTo(twinIn.acc, -twinIn.v); touchA(twinIn.acc); }
           twin.kind = tx.kind; twin.institution = tx.institution; twin.accountId = tx.accountId; twin.accountName = tx.accountName; touchT(twin);
         }
-        if (!opts.noBalance && tx.kind !== 'pay') applyBalance(state, acc, p, twin, false, touchA);
+        if (tx.kind !== 'pay') viaBank(twin);
         return same(twin);
       }
     }
@@ -2631,8 +2643,8 @@ var MT = (typeof MT !== 'undefined' && MT) || {};
     }
     if (!opts.noDedup && !opts.importMode && tx.kind === 'bank' && tx.dir === 'out') {
       // 해외 체크카드: 카드 알림은 달러를 어림한 원화, 통장 알림은 실제 원화예요 → 한 줄로 두고 실제 금액으로 고쳐요
-      var usd = state.txs.slice(-60).filter(function (t) { return t.kind === 'card' && t.dir === 'out' && t.status === '확인필요' && /^해외결제 /.test(t.memo) && groupOf(t.institution) === groupOf(tx.institution) && Math.abs(minutesOf(t.date) - minutesOf(tx.date)) <= 10 && Math.abs(t.amount - tx.amount) <= tx.amount * 0.15 && (!t.merchant || !tx.merchant || similar(t.merchant, tx.merchant) || /카드|체크/.test(tx.merchant)); })[0];
-      if (usd) { usd.amount = tx.amount; usd.status = ''; touchT(usd); if (!opts.noBalance) applyBalance(state, acc, p, usd, false, touchA); return same(usd); }
+      var usd = state.txs.filter(function (t) { return t.kind === 'card' && t.dir === 'out' && t.status === '확인필요' && /^해외결제 /.test(t.memo) && groupOf(t.institution) === groupOf(tx.institution) && Math.abs(minutesOf(t.date) - minutesOf(tx.date)) <= 10 && Math.abs(t.amount - tx.amount) <= tx.amount * 0.15 && (!t.merchant || !tx.merchant || similar(t.merchant, tx.merchant) || /카드|체크/.test(tx.merchant)) && (accById(state, t.accountId) || {}).kind !== '신용카드'; })[0]; // 신용카드로 쓴 것은 통장에서 바로 나가지 않아요
+      if (usd) { usd.amount = tx.amount; usd.status = ''; usd.memo = usd.memo.replace(RE_FX_GUESS, ''); touchT(usd); viaBank(usd); return same(usd); }
     }
     if (!opts.noDedup) {
       var dup = findDuplicate(state.txs, p, tx, opts.importMode, opts.skipIds);
@@ -2644,6 +2656,7 @@ var MT = (typeof MT !== 'undefined' && MT) || {};
         if (isSpay(dup) && dup.status === '확인필요' && dup.memo === SPAY_MEMO) { dup.status = ''; dup.memo = ''; }
         dup.kind = tx.kind; dup.institution = tx.institution; dup.accountId = tx.accountId; dup.accountName = tx.accountName;
         dup.balance = tx.balance;
+        if (tx.installment) dup.installment = tx.installment; // 페이 알림에는 할부가 안 적혀 있어요: 카드 알림의 '3개월'을 옮겨 적어야 카드값이 다달이 나뉘어요
         if (tx.raw) dup.raw = (dup.raw ? dup.raw + RAW_SEP : '') + tx.raw; // 같은 알림이 다시 떠도 알아보게 두 글을 다 적어 둬요
         if (!dup.merchant) { dup.merchant = tx.merchant; if (!dup.locked) { dup.category = tx.category; dup.type = tx.type; } }
         touchT(dup);
@@ -2658,6 +2671,8 @@ var MT = (typeof MT !== 'undefined' && MT) || {};
           if (!dup.locked) { dup.category = tx.category; dup.type = tx.type; }
         }
         if ((dup.balance == null || dup.balance === '') && tx.balance != null) { dup.balance = tx.balance; merged = true; }
+        // 삼성 월렛 알림에는 할부가 안 적혀 있어요: 뒤이어 온 카드 알림(이나 이용내역)의 '3개월'을 옮겨 적어요
+        if (dup.kind === 'card' && tx.kind === 'card' && MT.Bills && MT.Bills.instN(tx) > 1 && MT.Bills.instN(dup) === 1) { dup.installment = tx.installment; merged = true; }
         if (!dup.merchant && tx.merchant) {
           dup.merchant = tx.merchant; merged = true;
           if (!dup.locked) { dup.category = tx.category; dup.type = tx.type; }
@@ -2736,7 +2751,7 @@ var MT = (typeof MT !== 'undefined' && MT) || {};
       spread(state, acc, tx, { again: had, importMode: tx.source === '붙여넣기' }).forEach(touch);
     } else if (tx.kind === 'card' && tx.status !== VOID && acc && acc.kind === '체크카드') {
       // 체크카드 결제로 한 번 뺐던 통장
-      state.accounts.forEach(function (a) { if (had[a.id] && a.kind === '입출금' && !inSet(a, tx)) { var v = tx.dir === 'in' ? round(tx.amount) : -round(tx.amount); addTo(a, v); addSide(tx, a.id, v); touch(a); } });
+      state.accounts.forEach(function (a) { if (had[a.id] && a.kind === '입출금' && !inSet(a, tx) && !knownAfter(state, a, tx)) { var v = tx.dir === 'in' ? round(tx.amount) : -round(tx.amount); addTo(a, v); addSide(tx, a.id, v); touch(a); } });
     }
   }
 
@@ -2747,7 +2762,9 @@ var MT = (typeof MT !== 'undefined' && MT) || {};
     if (!tx) return null;
     var cTx = [tx], cAcc = [], rule = null, hold = tx.status === '확인필요', amt0 = tx.amount;
     function touch(a) { if (cAcc.indexOf(a) < 0) cAcc.push(a); }
-    var turn = ['amount', 'date', 'dir', 'status', 'accountId', 'category'].some(function (k) { return patch[k] !== undefined && String(patch[k]) !== String(tx[k]); });
+    function news(k) { return patch[k] !== undefined && String(patch[k]) !== String(tx[k]); }
+    // 카드값은 적힌 이름(카드사)으로 어느 카드의 것인지 정해요: 이름을 고치면 그 카드로 옮겨 가요
+    var turn = ['amount', 'date', 'dir', 'status', 'accountId', 'category'].some(news) || (tx.category === '카드대금' && news('merchant'));
     var had = turn ? lift(state, tx, touch) : null;
     // 금액·날짜·들어온/나간 쪽·계좌·분류가 바뀌면 잔액에 들어 있던 몫도 새 값으로 바꿔요(해외결제 어림값을 명세서 금액으로 고칠 때 등)
     rebalance(state, tx, function () {
@@ -2764,7 +2781,7 @@ var MT = (typeof MT !== 'undefined' && MT) || {};
     // 확인을 마친 거래의 안내 메모는 정리해요: 해외결제는 무엇이었는지만 남기고, 삼성 월렛 안내는 지워요
     if (hold && tx.status !== '확인필요' && patch.memo === undefined) {
       if (tx.memo === SPAY_MEMO) tx.memo = '';
-      else if (/^해외결제 /.test(tx.memo || '')) tx.memo = tx.memo.replace(/\s*\([^()]*원으로 계산\)\s*$/, tx.amount !== amt0 ? '' : ' (어림한 금액)');
+      else if (/^해외결제 /.test(tx.memo || '')) tx.memo = tx.memo.replace(RE_FX_GUESS, tx.amount !== amt0 ? '' : ' (어림한 금액)');
     }
     if (patch.category && opts.learn && tx.merchant) {
       var kw = String(opts.keyword || ruleKeyword(tx.merchant)).trim();
@@ -2995,7 +3012,7 @@ var MT = (typeof MT !== 'undefined' && MT) || {};
       if (!a) { a = map[key] = { id: id, name: String(t.accountName || ''), expense: 0, income: 0, moveIn: 0, moveOut: 0, count: 0 }; list.push(a); }
       var f = flow(t);
       a.expense += f.exp; a.income += f.inc; a.count++;
-      if (t.type === '이체') { if (t.dir === 'in') a.moveIn += t.amount; else a.moveOut += t.amount; }
+      if (t.type === '이체' && !isOut(t)) { if (t.dir === 'in') a.moveIn += t.amount; else a.moveOut += t.amount; }
     });
     function vol(x) { return x.income + x.moveIn + x.moveOut; }
     return list.sort(function (x, y) { return y.expense - x.expense || vol(y) - vol(x) || y.count - x.count || (x.name < y.name ? -1 : x.name > y.name ? 1 : 0); });
@@ -3812,6 +3829,13 @@ var MT = (typeof MT !== 'undefined' && MT) || {};
     var used = {};
     function touchT(t) { if (res.changedTxs.indexOf(t) < 0) res.changedTxs.push(t); }
     function touchA(a) { if (res.changedAccounts.indexOf(a) < 0) res.changedAccounts.push(a); }
+    /** 이미 적힌 거래를 이용내역대로 고쳐요. 통장·페이·체크카드로 낸 것은 통장·페이 잔액에 들어 있던 몫도 함께 고쳐요(신용카드는 맨 끝에 한 번에 셈해요) */
+    function fix(t, patch) {
+      var own = state.accounts.filter(function (a) { return a.id === t.accountId; })[0], k;
+      if (own && own.kind !== '신용카드') L.updateTx(state, t.id, patch).changed.accounts.forEach(touchA);
+      else for (k in patch) t[k] = patch[k];
+      touchT(t);
+    }
     rows.forEach(function (r) {
       // 할인 전 이용금액으로 이미 들어온 거래가 있으면(삼성 월렛 알림 등) 새로 넣지 않고 금액을 결제금액으로 고쳐요
       if (r.orig && r.orig !== r.amount) {
@@ -3821,15 +3845,11 @@ var MT = (typeof MT !== 'undefined' && MT) || {};
             (!t.merchant || !mer || MT.Ledger.looseSimilar(t.merchant, mer)) && (!acc || !t.accountId || t.accountId === acc.id);
         })[0];
         if (hit) {
-          var diff = hit.amount - r.amount;
-          if (!hit.accountId && acc) {
-            // 어느 카드인지 몰랐던 거래(삼성 월렛)는 이 카드로 붙여요
-            hit.accountId = acc.id; hit.accountName = acc.name;
-            if (hit.memo === MT.Ledger.SPAY_MEMO) { hit.memo = ''; if (hit.status === '확인필요') hit.status = ''; }
-          }
-          hit.amount = r.amount;
-          hit.memo = (hit.memo ? hit.memo + ' · ' : '') + '이용금액 ' + comma(r.orig) + '원에서 ' + comma(diff) + '원 할인';
-          used[hit.id] = 1; res.duplicates++; touchT(hit);
+          var diff = hit.amount - r.amount, lone = !hit.accountId && acc;
+          if (lone && hit.memo === MT.Ledger.SPAY_MEMO) { hit.memo = ''; if (hit.status === '확인필요') hit.status = ''; }
+          fix(hit, { amount: r.amount, memo: (hit.memo ? hit.memo + ' · ' : '') + '이용금액 ' + comma(r.orig) + '원에서 ' + comma(diff) + '원 할인' });
+          if (lone) { hit.accountId = acc.id; hit.accountName = acc.name; } // 어느 카드인지 몰랐던 거래(삼성 월렛)는 이 카드로 붙여요
+          used[hit.id] = 1; res.duplicates++;
           res.rows.push({ key: r.key, status: 'fixed', tx: hit });
           return;
         }
@@ -3841,8 +3861,8 @@ var MT = (typeof MT !== 'undefined' && MT) || {};
           Math.abs(t.amount - r.amount) <= 0.15 * r.amount && (!acc || !t.accountId || t.accountId === acc.id) && (!t.merchant || !fmer || MT.Ledger.looseSimilar(t.merchant, fmer));
       })[0];
       if (fxHit) {
-        fxHit.amount = r.amount; fxHit.status = ''; fxHit.memo = fxHit.memo.replace(/\s*\([^()]*원으로 계산\)\s*$/, '');
-        used[fxHit.id] = 1; res.duplicates++; touchT(fxHit); res.rows.push({ key: r.key, status: 'fixed', tx: fxHit });
+        fix(fxHit, { amount: r.amount, status: '', memo: fxHit.memo.replace(/\s*\([^()]*원으로 계산\)\s*$/, '') });
+        used[fxHit.id] = 1; res.duplicates++; res.rows.push({ key: r.key, status: 'fixed', tx: fxHit });
         return;
       }
       // 단추에 가려 금액을 믿기 어려운 줄: 같은 날 같은 시각(분까지)에 비슷한 가게 거래가 이미 있으면 그 거래예요
@@ -3889,9 +3909,8 @@ var MT = (typeof MT !== 'undefined' && MT) || {};
           (!c.merchant || !hit.merchant || L.looseSimilar(c.merchant, hit.merchant));
       })[0];
       if (undo) { used[hit.id] = used[undo.id] = 1; return; }
-      hit.status = '제외';
-      hit.memo = (hit.memo ? hit.memo + ' · ' : '') + MT.Ledger.VOID_MEMO;
-      used[hit.id] = 1; touchT(hit);
+      fix(hit, { status: '제외', memo: (hit.memo ? hit.memo + ' · ' : '') + MT.Ledger.VOID_MEMO });
+      used[hit.id] = 1;
       res.voided.push({ key: v.key, tx: hit });
     });
     cards.forEach(function (c) {
@@ -5108,8 +5127,9 @@ var MT = (typeof MT !== 'undefined' && MT) || {};
    * 할부를 통째로 취소하면 취소한 달부터는 더 청구되지 않고, 그때까지 청구된 몫만 취소한 달에 돌려받아요.
    */
   function items(cfg, txs, per) {
-    var out = [], pair = undone(txs), at = monthIndex(per.from);
-    function startOf(t) { return monthIndex(periodOf(cfg, day10(t.date)).from); }
+    // 몇 번째 할부인지는 사용 기간이 끝나는 달로 세요. 시작일이 29·30일이면 2월이 짧아서, 기간이 시작하는 날은 한 달에 두 번 있기도 하고 한 달을 건너뛰기도 해요
+    var out = [], pair = undone(txs), at = monthIndex(per.to);
+    function startOf(t) { return monthIndex(periodOf(cfg, day10(t.date)).to); }
     txs.forEach(function (t) {
       var d = day10(t.date), isOut = t.dir === 'out', n = isOut ? instN(t) : 1, amt = Math.round(Number(t.amount) || 0), other = pair[t.id];
       if (n === 1) {
@@ -5138,8 +5158,8 @@ var MT = (typeof MT !== 'undefined' && MT) || {};
   function cardsForBill(accounts, merchant) {
     return MT.Ledger && MT.Ledger.cardsForBill ? MT.Ledger.cardsForBill(accounts, merchant) : [];
   }
-  /** 이 카드에 낸 카드값: 통장에서 나간 '카드대금'(가게 이름에 카드사) + 카드사 결제일 알림 */
-  function payments(state, card) {
+  /** 이 카드에 낸 카드값: 통장에서 나간 '카드대금'(가게 이름에 카드사) + 카드사 결제일 알림. extra: 불러온 기간보다 예전 할부 거래 */
+  function payments(state, card, extra) {
     var bank = [], side = [];
     (state.txs || []).forEach(function (t) {
       if (t.category !== '카드대금' || t.status === '제외' || !(Number(t.amount) > 0)) return;
@@ -5152,7 +5172,7 @@ var MT = (typeof MT !== 'undefined' && MT) || {};
         var ids = MT.Ledger.sideOf(t).filter(function (x) { return cs.some(function (c) { return c.id === x.id; }); }); // 어느 카드의 카드값인지 적을 때 정해 뒀으면 그대로
         if (ids.length) cs = cs.filter(function (c) { return ids.some(function (x) { return x.id === c.id; }); });
         if (cs.length === 1) { if (cs[0].id === card.id) { p.from = t.accountName || ''; bank.push(p); } return; }
-        var due = cs.map(function (c) { var f = config(c); if (!f) return { c: c, v: 0, on: false }; var per = prevPeriod(f, periodOf(f, p.date)); return { c: c, v: charges(f, cardTxs(state, c), per).amount, on: p.date >= per.due && p.date <= addDays(per.pay, GRACE) }; });
+        var due = cs.map(function (c) { var f = config(c); if (!f) return { c: c, v: 0, on: false }; var per = prevPeriod(f, periodOf(f, p.date)); return { c: c, v: charges(f, cardTxs(state, c, extra), per).amount, on: p.date >= per.due && p.date <= addDays(per.pay, GRACE) }; });
         var hit = due.filter(function (x) { return x.v === p.amount; }), on = due.filter(function (x) { return x.on; }), rest = p.amount, mine = 0;
         if (hit.length === 1) mine = hit[0].c.id === card.id ? p.amount : 0;
         else if (on.length === 1) mine = on[0].c.id === card.id ? p.amount : 0;
@@ -5180,7 +5200,7 @@ var MT = (typeof MT !== 'undefined' && MT) || {};
     var cfg = config(card);
     if (!cfg) return null;
     var cur = periodOf(cfg, today), prev = prevPeriod(cfg, cur), pp = prevPeriod(cfg, prev);
-    var txs = cardTxs(state, card, extra), pays = payments(state, card), edge = addDays(prev.pay, GRACE);
+    var txs = cardTxs(state, card, extra), pays = payments(state, card, extra), edge = addDays(prev.pay, GRACE);
     function make(per, closed, from, to) {
       var c = charges(cfg, txs, per), paid = 0, list = [];
       pays.forEach(function (p) { if (p.date > from && p.date <= to) { paid += p.amount; list.push(p); } });
@@ -5232,6 +5252,8 @@ var MT = (typeof MT !== 'undefined' && MT) || {};
     return d;
   }
   function prevMove(cfg, d) { var p = parts(d), n = addMonths(p.y, p.m, -1); return moveOn(cfg, n.y, n.m); }
+  /** 그 날짜(d) 몫의 자동이체를 기다리는 마지막 날: 쉬는 날이면 은행은 다음 영업일에 빼 가요. 그날에서 3일 더 */
+  function moveEnd(d) { return addDays(businessDay(d), GRACE); }
   /** 적금·투자는 금액이 똑같아야, 대출은 이자가 달라지니 10% 안쪽이면 같은 것으로 봐요 */
   function moveAmountOk(cfg, amount) {
     amount = Math.round(Number(amount) || 0);
@@ -5253,8 +5275,9 @@ var MT = (typeof MT !== 'undefined' && MT) || {};
     return out.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
   }
   /**
-   * 홈에 띄울 자동이체: 다음 날짜 하나, 그리고 지난 날짜가 3일 안이면 그것도(냈으면 '냈어요', 기록이 없으면 late).
-   * 날짜 3일 전부터 3일 뒤까지 나간 기록이 있으면 그 달 몫을 낸 것으로 봐요.
+   * 홈에 띄울 자동이체: 다음 날짜 하나, 그리고 지난 날짜(쉬는 날이면 밀린 영업일)가 3일 안이면 그것도.
+   * 지난 날짜의 것이 나간 기록이 있으면 '냈어요'와 다음 달 것을 함께, 없으면 그것만 보여 줘요 — 다음 달 것까지 더하면 두 달 치를 나갈 돈으로 세게 돼요.
+   * 날짜 3일 전부터 (밀린) 날짜 3일 뒤까지 나간 기록이 있으면 그 달 몫을 낸 것으로 봐요.
    */
   function moves(state, today) {
     var accounts = state.accounts || [], list = [], usedBy = {}, taken = {};
@@ -5262,24 +5285,25 @@ var MT = (typeof MT !== 'undefined' && MT) || {};
       var cfg = moveConfig(a);
       if (!cfg) return;
       var ms = moveSource(accounts, a), ev = moveEvidence(state, a, cfg, ms.src);
-      function make(d, past) {
-        var to = addDays(d, GRACE) < today ? addDays(d, GRACE) : today, from = addDays(d, -GRACE);
+      function make(d) {
+        var end = moveEnd(d), to = end < today ? end : today, from = addDays(d, -GRACE), on = businessDay(d);
         var hit = ev.filter(function (e) { return e.date >= from && e.date <= to && !taken[e.id + '|' + a.id] && !usedBy[e.id]; })[0] || null;
         if (hit) usedBy[hit.id] = a.id;
+        if (!hit && today > d) d = on; // 정한 날이 쉬는 날이라 아직 안 나간 것: 밀린 영업일로 보여 줘요
         return {
           accId: a.id, name: a.name || a.institution || a.kind, kind: a.kind, day: cfg.day, amount: cfg.amount, date: d,
-          paid: hit ? hit.amount : 0, paidDate: hit ? hit.date : '', late: past && !hit, left: hit ? 0 : cfg.amount,
+          paid: hit ? hit.amount : 0, paidDate: hit ? hit.date : '', late: !hit && today > on, left: hit ? 0 : cfg.amount,
           fromId: ms.src ? ms.src.id : '', fromName: ms.pf ? ms.pf.name : '', days: dayDiff(today, d)
         };
       }
-      var d = nextMove(cfg, today), p = prevMove(cfg, d);
-      if (today <= addDays(p, GRACE)) list.push(make(p, true));
-      list.push(make(d, false));
+      var d = nextMove(cfg, today), p = prevMove(cfg, d), was = today <= moveEnd(p) ? make(p) : null;
+      if (was) list.push(was);
+      if (!was || was.paid) list.push(make(d));
     });
     return list.sort(function (x, y) { return x.date < y.date ? -1 : x.date > y.date ? 1 : 0; });
   }
   /**
-   * 통장에서 나간 돈(tx)이 정해 둔 적금·투자 자동이체인지 봐요: 나가는 통장·금액이 맞고 그 날짜 앞뒤 3일 안이면
+   * 통장에서 나간 돈(tx)이 정해 둔 적금·투자 자동이체인지 봐요: 나가는 통장·금액이 맞고 그 날짜(쉬는 날이면 밀린 영업일까지) 앞뒤 3일 안이면
    * 그 계좌를 돌려줘요(맞는 계좌가 하나뿐일 때). 같은 날짜 몫으로 이미 나간 기록이 있으면 처음 것만 자동이체로 봐요.
    */
   function moveTarget(state, src, tx) {
@@ -5291,8 +5315,8 @@ var MT = (typeof MT !== 'undefined' && MT) || {};
       var ms = moveSource(accounts, a);
       if (!ms.src || ms.src.id !== src.id) return false;
       var occ = nextMove(cfg, addDays(d, -GRACE));
-      if (occ > addDays(d, GRACE)) return false;
-      var from = addDays(occ, -GRACE), to = addDays(occ, GRACE);
+      if (occ > addDays(d, GRACE)) { occ = prevMove(cfg, occ); if (d > moveEnd(occ)) return false; } // 긴 연휴 뒤에 나간 것
+      var from = addDays(occ, -GRACE), to = moveEnd(occ);
       a._n = (state.txs || []).filter(function (t) {
         return t !== tx && t.id !== tx.id && t.accountId === src.id && t.dir === 'out' && t.status !== '제외' && t.kind !== 'card' &&
           moveAmountOk(cfg, t.amount) && day10(t.date) >= from && day10(t.date) <= to;
@@ -5381,7 +5405,7 @@ var MT = (typeof MT !== 'undefined' && MT) || {};
   function checkLast(state, card, extra) {
     var cfg = config(card);
     if (!cfg) return null;
-    var pays = payments(state, card);
+    var pays = payments(state, card, extra);
     if (!pays.length) return null;
     var last = pays[pays.length - 1], per = prevPeriod(cfg, periodOf(cfg, last.date)), before = prevPeriod(cfg, per);
     var txs = cardTxs(state, card, extra), billPays, billAmount, c;
@@ -6194,13 +6218,13 @@ var MT = (typeof MT !== 'undefined' && MT) || {};
 
   /**
    * 캡처에서 읽은 글(여러 장은 배열이나 '--- 다음 캡처 ---' 줄로 나눈 글) → 계좌별 보유 종목.
-   * 돌려줌: { accounts: [{ source, broker, label, number, items, cash, cashSure, complete, totals, pages, notes }], unknown: 못 알아본 장 수, pages }
+   * 돌려줌: { accounts: [{ source, broker, label, number, items, cash, cashSure, complete, totals, pages, notes }], unknown: 못 알아본 장 수, trades 그중 체결·주문 내역, missed 나머지가 몇 번째인지, pages }
    * items: { type, name, code?, unit?, qty?, cost?, costApprox?, value?, price?, sure, note?, cut? }
    */
   function parse(input, opts) {
     var texts = Object.prototype.toString.call(input) === '[object Array]' ? input : str(input).split(PART);
-    var groups = {}, order = [], unknown = 0, trades = 0, pages = 0, book = (opts && opts.names) || null;
-    texts.forEach(function (text) {
+    var groups = {}, order = [], unknown = 0, trades = 0, missed = [], pages = 0, book = (opts && opts.names) || null;
+    texts.forEach(function (text, at) {
       var lines = linesOf(text);
       if (!lines.length) return;
       pages++;
@@ -6218,8 +6242,8 @@ var MT = (typeof MT !== 'undefined' && MT) || {};
         p = better(parseKiwoom(lines) || parseShares(lines), any, book);
       }
       // 체결·주문·배당 내역 화면: 거기 적힌 수량은 가진 수량이 아니에요
-      if (p && p.trades) { trades++; p = null; }
-      if (!p) { unknown++; return; }
+      if (p && p.trades) { trades++; unknown++; return; }
+      if (!p) { unknown++; missed.push(at); return; }
       var key = p.kind + '|' + (p.number || (p.kind === 'kiwoom' ? [p.totals.cost, p.totals.value].join('/') : p.kind === 'any' ? p.mode + '/' + p.broker : ''));
       if (!groups[key]) { groups[key] = []; order.push(key); }
       groups[key].push(p);
@@ -6247,7 +6271,7 @@ var MT = (typeof MT !== 'undefined' && MT) || {};
       acc.source = 'any'; acc.mode = 'stock'; acc.broker = acc.seen || '증권 앱'; acc.label = '보유 종목';
       acc.items.forEach(function (it) { it.ok = !!it.sure; });
     });
-    return { accounts: accounts, unknown: unknown, trades: trades, pages: pages };
+    return { accounts: accounts, unknown: unknown, trades: trades, missed: missed, pages: pages };
   }
   function twice(a, b) { return '같은 종목이 두 번 나오는데 수량이 달라요(' + a + ' · ' + b + '). 맞는지 확인해 주세요.'; }
   /** 업비트 화면을 어떤 장은 업비트 읽는 법으로, 어떤 장은 코인 이름으로 읽었으면 한 계좌로 모아요 */
@@ -9782,6 +9806,13 @@ var MT = (typeof MT !== 'undefined' && MT) || {};
     return 31 - gap;
   }
   function median(list) { var s = list.slice().sort(function (a, b) { return a - b; }); return s[Math.floor((s.length - 1) / 2)]; }
+  /** 늘 나가는 날: 날짜들의 가운데. 월말에서 월초로 넘어간 것(30일과 3일)은 이어서 세요 */
+  function midDay(days) {
+    var s = days.slice().sort(function (a, b) { return a - b; }), cut = 0, gap = s[0] + 31 - s[s.length - 1], i, m;
+    for (i = 1; i < s.length; i++) if (s[i] - s[i - 1] > gap) { gap = s[i] - s[i - 1]; cut = i; }
+    m = median(s.slice(cut).concat(s.slice(0, cut).map(function (d) { return d + 31; })));
+    return m > 31 ? m - 31 : m;
+  }
 
   // 여러 가게에 두루 붙는 낱말은 묶는 열쇠로 쓰지 않아요(서로 다른 보험·멤버십이 하나로 합쳐지지 않게)
   var GENERIC = /^(멤버십|정기결제|인터넷|휴대폰|세탁|이사|(?:손해|생명|화재|해상|해상화재|자동차|실손)?보험|손보|생보|통신비|런드리|브로드밴드)$/;
@@ -9950,8 +9981,11 @@ var MT = (typeof MT !== 'undefined' && MT) || {};
   function judge(txs, today, ym, cov, has) {
     txs = txs.slice().sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
     var byMonth = {}, months = [], maxPer = 0;
+    // 30일에 나가는 것이 쉬는 날이나 짧은 2월 때문에 다음 달 3일에 찍히기도 해요: 그것은 앞 달 몫이에요(1일에 나가는 것이 월말에 먼저 찍힌 것은 다음 달 몫)
+    var dom = txs.map(function (t) { return +str(t.date).slice(8, 10); }), mid = spread(dom) <= 9 ? midDay(dom) : 0;
     txs.forEach(function (t) {
-      var m = str(t.date).slice(0, 7);
+      var m = str(t.date).slice(0, 7), d = +str(t.date).slice(8, 10);
+      if (mid && Math.abs(d - mid) > 15) m = addMonth(m, d < mid ? -1 : 1);
       if (!byMonth[m]) { byMonth[m] = []; months.push(m); }
       byMonth[m].push(t);
       if (byMonth[m].length > maxPer) maxPer = byMonth[m].length;
@@ -9960,7 +9994,7 @@ var MT = (typeof MT !== 'undefined' && MT) || {};
     // 같은 회사에 매달 두 건 넘게 내는 보험·요금(전화 두 회선, 보험 세 개)은 한 달치를 더해서 한 줄로 봐요
     var each = byMonth[months[0]].length, lastM = months[months.length - 1], nLast = byMonth[lastM].length;
     var bundle = each >= 2 && months.length >= 2 && billish && !txs.some(function (t) { return !!ALWAYS[t.category]; }) && nLast <= each &&
-      months.slice(0, -1).every(function (m) { return byMonth[m].length === each; }) && (nLast === each || lastM === ym);
+      months.slice(0, -1).every(function (m) { return byMonth[m].length === each; }) && (nLast === each || lastM >= ym);
     if (maxPer > 2 && !bundle) return null;                       // 한 달에 여러 번 쓰는 가게는 고정지출이 아니에요
     // 두 달·석 달에 한 번 나가는 요금(수도요금 등). 건너뛴 달에도 그 카드·통장의 다른 기록이 있어야 해요(안 넣은 달과 안 나간 달을 헷갈리지 않게)
     var step = 1;
@@ -9987,10 +10021,11 @@ var MT = (typeof MT !== 'undefined' && MT) || {};
       else sure = months.length >= 3 && sp <= 4 && hi <= lo * 1.05 && maxPer === 1 && !txs.every(function (t) { return !!DAILY[t.category]; });
     }
     if (!sure && !(likely && months.length === 1 && txs.length <= 2)) return null;
-    var day = median(days), prev = amts.length >= 2 ? amts[amts.length - 2] : null, amount = amts[amts.length - 1];
-    var paid = lastM === ym && !part, due = step > 1 ? addMonth(lastM, step) : ym, rest = !paid && due > ym;
+    var day = midDay(days), prev = amts.length >= 2 ? amts[amts.length - 2] : null, amount = amts[amts.length - 1];
+    var now = lastM > ym ? lastM : ym; // 다음 달 몫이 월말에 먼저 나갔으면 그 달까지 낸 것
+    var paid = lastM >= ym && !part, due = step > 1 ? addMonth(lastM, step) : now, rest = !paid && due > ym;
     // 다음 예정일: 이번 달에 나갔으면 다음 달 그날, 아니면 이번 달 그날
-    var nm = paid ? addMonth(ym, step) : due, next = ymd(+nm.slice(0, 4), +nm.slice(5, 7), day), days2 = dayDiff(today, next);
+    var nm = paid ? addMonth(now, step) : due, next = ymd(+nm.slice(0, 4), +nm.slice(5, 7), day), days2 = dayDiff(today, next);
     // 나갈 날이 닷새 넘게 지났을 때: 기록도 그날을 넘겼는데 없으면 '기록 없음'(late), 넣은 내역이 그날까지 안 닿으면 '넣기 전'(wait)
     var overdue = !paid && !rest && days2 < -LATE_DAYS, late = overdue && dayDiff(next, seen) > LATE_DAYS;
     return {
@@ -10516,8 +10551,8 @@ function api(key, action, payload) {
     } else if (action === 'deleteTx') {
       res = MT.Ledger.deleteTx(st.state, String(payload.id));
       if (!res) throw new Error('이미 지워졌거나 다른 기기에서 바뀐 거래예요. 창을 닫으면 곧 새 내용으로 바뀌어요.');
+      persistChanges_(st, null, res.changed); // 함께 바뀐 줄을 먼저 적어요: 지우고 나면 아래 줄들이 한 칸씩 올라와요
       deleteRowById_(st.tables.tx, res.tx.id);
-      persistChanges_(st, null, res.changed);
       CacheService.getScriptCache().put('del:' + res.tx.id, JSON.stringify(strip_(res.tx)), 1800);
       o = { id: res.tx.id };
     } else if (action === 'restoreTx') {
@@ -10662,7 +10697,7 @@ function handleIngest_(req) {
     return { ok: true, status: 'ignored', reason: parsed.reason };
   }
   var result = withLock_(function () {
-    var st = loadState_({ recent: 400 });
+    var st = loadState_({ recent: RECENT_ });
     var res = MT.Ledger.ingest(st.state, parsed, { now: now, source: req.source, autoAccounts: cfg.autoAccounts });
     persistChanges_(st, res.status === 'added' ? res.tx : null, res.changed);
     snapshot_(st.state);
@@ -10677,7 +10712,7 @@ function handleIngest_(req) {
 /** 카드 이름 없이 온 '결제대금 N원이 출금되었습니다': 그날이 출금일인 카드가 하나뿐이면 그 카드값으로 넣어요 */
 function ingestBill_(req, parsed, now) {
   var result = withLock_(function () {
-    var st = loadState_({ recent: 400 });
+    var st = loadState_({ recent: RECENT_ });
     var card = MT.Bills.cardForPayDate(st.state, parsed.bill.date);
     if (!card) return null;
     var p = {};
@@ -10732,6 +10767,7 @@ function catTypeOf_(state, name) {
 // ---------------------------------------------------------------------------
 // 화면에 줄 데이터
 // ---------------------------------------------------------------------------
+var RECENT_ = 400; // 알림 한 건을 적을 때 읽는 거래 수(맨 아래부터). 시트를 통째로 받아 두는 직접 방식은 전부 봐요(glue.js)
 var API_VER_ = 3; // 화면이 저장해 둔 데이터 모양. 모양이 바뀌면 올려요(예전 모양은 새로 받게)
 /** st: 방금 고친 뒤의 시트 내용(있으면 다시 읽지 않아요) */
 function apiLoad_(payload, st) {
@@ -10958,7 +10994,7 @@ function rowOf_(t, fields, obj, old, oldFormulas) {
 function writeObj_(t, fields, obj, rowNum) {
   var target = rowNum;
   if (target && obj.id !== undefined && t.idx['ID'] !== undefined) {
-    var idAt = t.sh.getRange(target, t.idx['ID'] + 1).getValue();
+    var idAt = target > t.sh.getMaxRows() ? '' : t.sh.getRange(target, t.idx['ID'] + 1).getValue(); // 그사이 줄이 지워져 시트가 짧아졌을 수도 있어요
     if (String(idAt) !== String(obj.id)) target = findRow_(t, obj.id);
   }
   if (target) {
@@ -11203,7 +11239,7 @@ function readCapture_(payload) {
   var meta = { name: '가계부 캡처 읽는 중 (자동으로 지워져요)', mimeType: 'application/vnd.google-apps.document', appProperties: {} };
   meta.appProperties[CAPTURE_TAG_] = '1';
   // 한글 이름도 글자 깨짐 없이 가도록 메타데이터는 \uXXXX 로 적어 보내요
-  var metaJson = JSON.stringify(meta).replace(/[\u0080-￿]/g, function (c) { return '\\u' + ('000' + c.charCodeAt(0).toString(16)).slice(-4); });
+  var metaJson = JSON.stringify(meta).replace(/[\u0080-\uffff]/g, function (c) { return '\\u' + ('000' + c.charCodeAt(0).toString(16)).slice(-4); });
   var body = Utilities.newBlob('--' + boundary + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' + metaJson +
     '\r\n--' + boundary + '\r\nContent-Type: ' + mime + '\r\n\r\n').getBytes()
     .concat(bytes)
@@ -11370,10 +11406,9 @@ var BITHUMB_ = 'https://api.bithumb.com/public/ticker/';
 var FX_URL_ = 'https://open.er-api.com/v6/latest/USD';
 // 금 1g 값(원). 앞에 있는 곳부터 믿어요. 모양을 못 읽거나 값이 엉뚱하면 다음 곳으로
 var GOLD_SRC_ = [
-  { url: 'https://m.stock.naver.com/front-api/marketIndex/productDetail?category=metals&reutersCode=M04020000', json: true },
-  { url: 'https://api.stock.naver.com/marketindex/metals/M04020000', json: true },
-  { url: 'https://finance.naver.com/marketindex/goldDailyQuote.naver', re: /<td class="num">\s*([\d,]+(?:\.\d+)?)\s*<\/td>/ },
-  { url: 'https://finance.naver.com/marketindex/', re: /gold_domestic[\s\S]{0,800}?class="value">\s*([\d,]+(?:\.\d+)?)/ }
+  'https://m.stock.naver.com/front-api/marketIndex/productDetail?category=metals&reutersCode=M04020000',
+  'https://api.stock.naver.com/marketindex/metals/M04020000',
+  'https://api.stock.naver.com/marketindex/metals/M04020000/prices?page=1&pageSize=1' // 날짜별 값의 맨 위
 ];
 var GOLD_MIN_ = 60000, GOLD_MAX_ = 450000; // g당 값으로 그럴듯한 범위(3.75g 인 '돈' 값이나 kg 값을 잘못 읽지 않게)
 
@@ -11471,7 +11506,7 @@ function fetchQuotes_(keys) {
   var r1 = [];
   if (g.stock.length) r1.push({ url: NAVER_RT_ + g.stock.join(','), ref: 'https://finance.naver.com/', done: function (c, t) { stockPrices_(parseJson_(t), g.stock, quotes, '네이버'); } });
   if (g.coin.length) r1.push({ url: UPBIT_ + g.coin.map(function (s) { return 'KRW-' + s; }).join(','), done: function (c, t) { if (c === 200) upbitPrices_(parseJson_(t), quotes); else upbitBad = true; }, any: true });
-  if (g.gold.length) GOLD_SRC_.forEach(function (src, i) { r1.push({ url: src.url, ref: 'https://m.stock.naver.com/', done: function (c, t) { gold[i] = goldFrom_(src, t); } }); });
+  if (g.gold.length) GOLD_SRC_.forEach(function (url, i) { r1.push({ url: url, ref: 'https://m.stock.naver.com/', done: function (c, t) { gold[i] = goldFrom_(t); } }); });
   if (g.fx.length) r1.push({ url: FX_URL_, done: function (c, t) { fxPrices_(parseJson_(t), g.fx, quotes); } });
   fetchMany_(r1, errors);
   // 2차: 못 받은 것만 다른 곳에서
@@ -11559,9 +11594,8 @@ function fxPrices_(j, list, quotes) {
   list.forEach(function (c) { var x = toNum_(r[c]); if (x > 0) quotes['fx:' + c] = { price: krw / x, src: '환율' }; });
 }
 /** 금 응답에서 값 후보들(앞에서부터) */
-function goldFrom_(src, text) {
+function goldFrom_(text) {
   if (!text) return [];
-  if (!src.json) { var m = src.re.exec(text); return m ? [toNum_(m[1])] : []; }
   var out = [], q = [parseJson_(text)], n = 0;
   while (q.length && n++ < 500) {
     var o = q.shift();
@@ -11703,8 +11737,8 @@ function removeOldListJunk_() {
   if (!junk.length) return res;
   backupTxRows_(st.tables.tx, junk, '예전 버전이 롯데카드 이용금액 캡처를 잘못 읽어 넣은 줄');
   var u = MT.Ledger.dropImported(st.state, junk, new Date());
-  junk.forEach(function (t) { deleteRowById_(st.tables.tx, t.id); });
   persistChanges_(st, null, u.changed);
+  junk.forEach(function (t) { deleteRowById_(st.tables.tx, t.id); });
   snapshot_(st.state);
   bump_();
   res.removed = junk.length;
@@ -11799,11 +11833,21 @@ function rememberUrl_() {
   var INBOX_FAT_ = 3000, INBOX_KEEP_ = 1000, inboxFat_ = false;
 
   /** 실행마다 새로 시작하는 Apps Script 와 달리 여기는 계속 살아 있어서, 요청마다 기억해 둔 것을 비워요 */
-  function resetRun_() { G.begin(); CACHE_.settings = null; CACHE_.ss = null; CACHE_.tz = null; LOCK_DEPTH_ = 0; FIXING_ = false; }
+  function resetRun_() { reading_ = null; G.begin(); CACHE_.settings = null; CACHE_.ss = null; CACHE_.tz = null; LOCK_DEPTH_ = 0; FIXING_ = false; }
 
   // 직접 방식은 열쇠(보기키·수집토큰)를 쓰지 않아요. 시트의 설정 탭에서 지워져 있어도 그대로 돌게 해요
   var settings0_ = settings_;
   settings_ = function () { var c = settings0_(); if (!c.viewKey) c.viewKey = 'direct'; if (!c.token) c.token = 'direct'; return c; };
+
+  // 시트가 통째로 이 기기에 와 있으니 알림을 적을 때도 거래를 다 봐요
+  // (최근 것만 보면, 예전에 산 할부와 지난 내역 수백 줄 앞에 적힌 같은 거래를 놓쳐요)
+  RECENT_ = 0;
+  // 밀린 알림을 차례로 적는 동안은 한 번 읽은 거래·계좌를 이어서 써요(한 건마다 시트 전부를 다시 읽으면 몇천 줄짜리 가계부에서 느려요)
+  var reading_ = null, loadState0_ = loadState_;
+  loadState_ = function (opts) {
+    if (!reading_ || !opts || opts.recent !== RECENT_) return loadState0_(opts);
+    return reading_.st || (reading_.st = loadState0_(opts));
+  };
 
   function open_(sheetId) {
     resetRun_();
@@ -11859,6 +11903,7 @@ function rememberUrl_() {
     inboxFat_ = sh.getMaxRows() > INBOX_FAT_ && last <= INBOX_MAX_; // 밀린 알림이 많을 때는 건드리지 않아요
     if (last < 2) return 0;
     var rows = sh.getRange(2, 1, last - 1, w).getValues(), token = settings_().token, done = 0, upto = 0;
+    reading_ = {};
     for (var i = 0; i < rows.length && done < INBOX_MAX_; i++) {
       upto = i + 1;
       var r = rows[i], title = String(r[3] == null ? '' : r[3]).trim(), body = String(r[4] == null ? '' : r[4]).trim();
@@ -11866,9 +11911,11 @@ function rememberUrl_() {
       var text = body;
       if (title && text.indexOf(title) !== 0) text = title + '\n' + text;
       var at = Number(r[0]);
-      takeNoti_({ token: token, text: text, title: title, app: appOf_(r), source: '휴대폰', at: at > 0 ? at : 0 });
+      var got = takeNoti_({ token: token, text: text, title: title, app: appOf_(r), source: '휴대폰', at: at > 0 ? at : 0 });
+      if (got.error === 'failed') reading_ = {};   // 적다가 잘못된 것이 있으면 시트에 적힌 대로 다시 읽어요
       done++;
     }
+    reading_ = null;
     sh.getRange(2, 1, upto, w).setValues(rows.slice(0, upto).map(function () { return INBOX_HEAD_.map(function () { return ''; }); }));
     return done;
   }

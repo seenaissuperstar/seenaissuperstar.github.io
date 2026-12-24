@@ -5,7 +5,7 @@
 1. ONNX Runtime Web 1.31.1 — 모델을 돌리는 실행기 (ort.bin, ocr.js 앞부분)
    만든 곳: Microsoft Corporation · 허가: MIT License
    받은 곳: https://www.npmjs.com/package/onnxruntime-web/v/1.31.1 (dist/ort.wasm.bundle.min.mjs, dist/ort-wasm-simd-threaded.wasm)
-   바꾼 것: 모듈(import/export)을 보통 스크립트로 바꾸고, 잡아 두는 기억 자리의 한도를 4GB 에서 1GB 로 줄였어요. wasm 파일은 그대로예요.
+   바꾼 것: 모듈(import/export)을 보통 스크립트로 바꾸고, 잡아 두는 기억 자리의 한도를 4GB 에서 512MB 로 줄였어요. wasm 파일은 그대로예요.
    안에 든 다른 부품들의 허가: https://github.com/microsoft/onnxruntime/blob/v1.31.1/ThirdPartyNotices.txt
 
 2. PP-OCRv5_mobile_det — 글자가 놓인 자리를 찾는 모델 (det.bin)
